@@ -1,0 +1,1 @@
+variant A answer: 10

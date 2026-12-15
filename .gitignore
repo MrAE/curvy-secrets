@@ -1,0 +1,31 @@
+# ---- Secrets: real splits never belong in git ---------------------------------------------
+# Make real sets in private/ (or outside the repo). encode.R warns if --out or the plaintext
+# would land somewhere git could pick up, and githooks/pre-commit refuses them anyway.
+private/
+out/
+*.secret
+*.secret.*
+
+# Plaintexts: call them plaintext*.txt. Only the throwaway examples are tracked.
+plaintext*.txt
+!examples/**/plaintext*.txt
+
+# ---- Build products --------------------------------------------------------------------------
+doc/*.aux
+doc/*.log
+doc/*.out
+doc/*.toc
+doc/*.bbl
+doc/*.blg
+doc/*.synctex.gz
+**/inserts/tex/*.log
+**/inserts/tex/*.aux
+lean/.lake/
+lean/build/
+
+# ---- Editors and languages -------------------------------------------------------------------
+.Rhistory
+.RData
+.Rproj.user/
+__pycache__/
+.DS_Store

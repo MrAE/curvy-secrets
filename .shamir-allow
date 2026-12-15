@@ -1,0 +1,5 @@
+# Files whose share-like digits are test material, skipped by githooks/pre-commit's content
+# check (rule 3). One glob per line. examples/ is always skipped.
+README.md
+web/index.html
+doc/*

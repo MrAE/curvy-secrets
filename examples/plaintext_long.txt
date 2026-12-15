@@ -1,0 +1,1 @@
+Shamir showed in 1979 that k points fix a polynomial of degree k-1, while k-1 points leave its constant term completely free. Happy new year!

@@ -1,0 +1,414 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage[hidelinks]{hyperref}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\newcommand{\F}{\mathbb{F}_P}
+\newcommand{\Z}{\mathbb{Z}}
+
+\title{Shamir Banners: The Mathematics}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\noindent A short ASCII plaintext $m$ is encoded as an integer secret $y_0$, which is split by
+Shamir's $(k,n)$ threshold scheme~\cite{shamir} (textbook treatments:
+\cite[\S11.1]{stinson}, \cite[Ch.~3]{rosulek}, \cite[\S12.7]{hac}) into $n$ shares $(x_i, y_i)$; each share is
+drawn as one email banner. Any $k$ shares reconstruct $y_0$ and hence $m$; any $k-1$ reveal
+nothing about it beyond its length tier.
+
+\section{Terms and notation}\label{sec:terms}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+Term & Meaning \\
+\midrule
+plaintext $m$ & the ASCII text to be shared, of length $L$ \\
+secret $y_0$ & the integer encoding of $m$ (Section~\ref{sec:text}); $y_0 = q(0)$, the value at $x_0 = 0$ \\
+dealer & whoever splits the secret (\texttt{encode.R}) \\
+polynomial $q$ & $q(x) = y_0 + a_1x + \dots + a_{k-1}x^{k-1}$ over $\F$; the coefficients $a_j$ are the dealer's randomness \\
+share $(x_i, y_i)$ & the point $(x_i, q(x_i))$, $i = 1,\dots,n$; held by one shareholder \\
+threshold $k$ & the number of shares needed to reconstruct $y_0$ \\
+split & one run of the dealer: one polynomial $q$ and its $n$ shares \\
+split ID & a public 4-character label (``tag'') naming the split; carries no information about $y_0$ \\
+tier $t$, prime $P_t$ & length class of $m$ and the prime modulus used for it (Section~\ref{sec:field}) \\
+text encoding & the map $m \mapsto y_0$ (base 128) and its inverse, \emph{decoding} $y_0 \mapsto m$ \\
+share format & how $y_i$ is written: \texttt{dec}, \texttt{hex} or Crockford (Section~\ref{sec:fmt}) \\
+reconstruction & Lagrange interpolation of $k$ or more shares at $0$, giving $y_0$ (\texttt{decode.R}, which then decodes $y_0$ to $m$) \\
+banner $B_i$ & the picture of share $i$: a curve determined by $y_i$, the tick $x_i$, and $y_i$ in a share format \\
+combined banner $B_\ast$ & all $n$ curves of a split overlaid, with every $x_i$ lit \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent There is no ciphertext and no key in the usual sense: the shares jointly play
+that role. The primes $P_t$ are public parameters in the sense of Kerckhoffs's
+principle~\cite{kerckhoffs}.
+They are not printed, but secrecy rests on the shares alone.
+
+\paragraph{What each artefact reveals.} With the coefficients $a_j$ uniform and secret
+(Section~\ref{sec:split}):
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Artefact & Leakage \\
+\midrule
+one share, or one banner $B_i$ & $y_i$ only: nothing about $y_0$ beyond the tier \\
+any $k-1$ shares or banners & nothing about $y_0$ beyond the tier (Proposition~\ref{prop:secrecy}) \\
+any $k$ shares or banners & $y_0$, hence $m$ \\
+combined banner $B_\ast$ & every curve, each determined by its $y_i$: treat as equivalent to $m$ \\
+the file \texttt{shares.txt} & all $n$ shares: equivalent to $m$ \\
+split ID, tier & which split; the length class of $m$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent A banner without printed digits (plaintexts above the on-banner limit) is still
+share-equivalent, since its curve is determined by $y_i$.
+
+\noindent These guarantees cover the arithmetic only. The plaintext file, the file of all
+shares, backups, and a mailbox holding every banner are each equivalent to $m$.
+
+\section{Length tiers and the field}\label{sec:field}
+
+A plaintext of $L$ characters is assigned the tier
+\[
+t = \min\{\, t' \in \mathcal{T} : t' \ge L \,\}, \qquad \mathcal{T} = \{48, 96, 192, 384, 768\},
+\]
+and all arithmetic for its shares is in $\F = \Z/P\Z$ with $P = P_t$, the least prime
+exceeding $128^t = 2^{7t}$. Each is stored as an offset $P_t = 2^{7t} + \delta_t$:
+\begin{center}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$t$ & $\delta_t$ & bits of $P_t$ & decimal digits \\
+\midrule
+48  & 241  & 337  & 102 \\
+96  & 583  & 673  & 203 \\
+192 & 2467 & 1345 & 405 \\
+384 & 561  & 2689 & 810 \\
+768 & 1041 & 5377 & 1619 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Primality and minimality were checked with \texttt{gmp}. Dealer and shareholders must agree
+on the primes. A share reveals its tier (by its size) but not the exact length $L$.
+
+\section{Text encoding: plaintext to secret}\label{sec:text}
+
+A plaintext $m$ of length $L \le t$ with ASCII codes $c_1,\dots,c_L \in \{1,\dots,127\}$ is
+read as a base-128 numeral:
+\[
+y_0 = \sum_{i=1}^{L} c_i\, 128^{\,L-i}, \qquad 0 \le y_0 < 128^{t} = 2^{7t} < P_t .
+\]
+Since $c_1 \neq 0$ the map is injective, and decoding is repeated division by 128.
+($c_i = 0$ is disallowed so that no information hides in leading zeros.)
+
+\section{Splitting}\label{sec:split}
+
+The dealer chooses $a_1,\dots,a_{k-1}$ independently and uniformly from $\F$ and sets
+\[
+q(x) = y_0 + a_1 x + a_2 x^2 + \dots + a_{k-1} x^{k-1} \pmod P .
+\]
+Shareholder $i$ receives the share $(x_i,\, y_i) = (x_i,\, q(x_i))$. The abscissae are distinct
+integers in $[1, 34]$, so $n \le 34$: the Fibonacci numbers $1, 2, 3, 5, 8, 13$ for $n \le 6$
+(axis $0$--$13$), then $21$ and $34$ (axis $0$--$21$, $0$--$34$), and beyond $n = 8$ further
+integers, each bisecting the widest remaining gap. For $n = 21$:
+\[
+x \in \{1, 2, 3, 5, 6, 8, 10, 11, 13, 15, 17, 19, 21, 22, 24, 25, 27, 28, 30, 32, 34\}.
+\]
+Nothing in the scheme depends on this choice: any $n$ distinct nonzero elements of $\F$ work
+(Lemma~\ref{lem:interp} and Proposition~\ref{prop:secrecy} need only distinct, nonzero $x_i$).
+On banner $B_i$, $x_i$ is the highlighted tick and $y_i$ is printed in a share format
+(Section~\ref{sec:fmt}). The evaluation uses Horner's rule,
+$q(x) = (\cdots((a_{k-1}x + a_{k-2})x + a_{k-3})\cdots)x + y_0$.
+
+\paragraph{The dealer's randomness.} Each $a_j$, and the split ID, is drawn from a
+cryptographically secure generator (OpenSSL's \texttt{RAND\_bytes}, else the operating
+system's \texttt{/dev/urandom}; there is no fallback to a non-cryptographic generator).
+Uniformity on $\F$ is exact, by rejection sampling (the ``simple discard method'' of
+NIST SP~800-90A~\cite[App.~A.5.1]{nist90a}): with $\beta = \lceil \log_2 P \rceil = 7t+1$,
+draw $\beta$ random bits as an integer $v \in [0, 2^{\beta})$ and accept it if $v < P$,
+otherwise draw again. Accepted values are uniform on $[0, P)$, with no modulo bias, and since
+$P_t$ is barely above $2^{7t} = 2^{\beta - 1}$ about half of all draws are accepted.
+Uniform, secret $a_j$ are exactly the hypothesis of Proposition~\ref{prop:secrecy}.
+
+\paragraph{One run, one split.} Each run draws fresh coefficients $a_j$ and a new split ID,
+so splitting the same plaintext twice gives unrelated shares: for each $x_i$ the value
+$y_i$, and hence the curve of Section~\ref{sec:curve}, changes. Shares from different
+splits cannot be combined. The share format, by contrast, is only a way of writing
+$y_i$: the same share has the same curve in every format, so banners meant to match across
+formats must come from a single split. A test seed (\texttt{--testing-insecure-seed})
+replaces the secure generator by a reproducible one; it is for tests only, since its
+small seed space can be searched, and it must never be reused across plaintexts: if $q$ and $q'$ share $a_1,\dots,a_{k-1}$
+then $q(x) - q'(x) = y_0 - y_0'$ for every $x$, so one share of each reveals the difference
+of the secrets.
+
+\section{Reconstruction}
+
+Given $r \ge k$ shares with distinct $x_i$, Lagrange interpolation~\cite[Ch.~6]{sulimayers}
+evaluated at $x_0 = 0$ gives (cf.\ Stinson~\cite[\S11.1]{stinson})
+\[
+y_0 = q(0) = \sum_{i=1}^{r} y_i\, \lambda_i, \qquad
+\lambda_i = \prod_{j \ne i} \frac{x_j}{x_j - x_i} \pmod P .
+\]
+The tier is taken as the least $t$ with $\max_i y_i < P_t$. A share of
+tier $t$ is uniform on $[0, P_t)$, so it falls below the previous tier's prime with
+probability about $2^{-7t/2}$; with $k$ shares the chance of choosing the wrong tier is
+negligible, and leading zeros need not be preserved. If a share is written at a tier's
+full width but exceeds that tier's prime, it is rejected as a typo.
+The denominators are invertible because the $x_i$ are distinct and $|x_j - x_i| < P$.
+Using $r > k$ shares is harmless: the unique interpolant of degree $\le r-1$ through
+points of a polynomial of degree at most $k-1$ is that polynomial.
+
+\begin{lemma}[Interpolation]\label{lem:interp}
+Let $K$ be a field. Given $k$ points $(x_1, y_1), \dots, (x_k, y_k) \in K^2$ with distinct
+$x_i$, there is exactly one polynomial $q \in K[x]$ of degree at most $k-1$ with
+$q(x_i) = y_i$ for all $i$.
+\end{lemma}
+
+\noindent This is the standard statement; see S\"uli and Mayers~\cite[Ch.~6]{sulimayers}, the
+algebra text~\cite[Cor.~4.3.26]{ringsfields} (uniqueness over any integral domain), and, for
+$\mathbb{Z}_p$ specifically, Rosulek~\cite[Thms.~3.8--3.9]{rosulek}. Existence: the Lagrange
+form. Uniqueness: the difference of two such polynomials has degree at most $k-1$ and $k$
+distinct roots, so it is zero.
+
+\paragraph{Shamir's wording.} Shamir~\cite{shamir} states the same fact for a polynomial
+``of degree $k-1$''. Standard treatments read this as \emph{degree at most $k-1$}, i.e.\ a
+polynomial $a_0 + a_1x + \dots + a_{k-1}x^{k-1}$ with $k$ coefficients, any of which may be zero;
+Rosulek adopts this convention explicitly, writing ``degree-$d$'' for ``degree at most $d$''
+because the leading coefficient may vanish~\cite[Ch.~3]{rosulek}. Shamir's own construction
+requires the same reading, for two reasons:
+\begin{enumerate}
+\item his coefficients $a_1,\dots,a_{k-1}$ are ``randomly chosen from a uniform distribution over
+  the integers in $[0, p)$''~\cite{shamir}, a range that includes $0$, so the top coefficient can
+  vanish (likewise Rosulek's Construction~3.11 and the Handbook's Mechanism~12.71~\cite{hac},
+  which draw the coefficients uniformly and independently from $\mathbb{Z}_p$);
+\item read as ``degree exactly $k-1$'', his secrecy argument (``for each candidate value \dots\
+  one and only one polynomial'') would be false; see the Remark on degenerate configurations below.
+\end{enumerate}
+
+\begin{proposition}[Perfect secrecy]\label{prop:secrecy}
+Fix distinct nonzero abscissae $x_1, \dots, x_{k-1} \in \F$ and a secret $y_0 \in \F$. The map
+\[
+\Phi_{y_0} : \F^{\,k-1} \to \F^{\,k-1}, \qquad
+(a_1, \dots, a_{k-1}) \mapsto \big(q(x_1), \dots, q(x_{k-1})\big),
+\quad q(x) = y_0 + \textstyle\sum_{j=1}^{k-1} a_j x^j,
+\]
+is a bijection. Hence, if $(a_1,\dots,a_{k-1})$ is uniform on $\F^{\,k-1}$, the vector of any
+$k-1$ shares is uniform on $\F^{\,k-1}$ for every value of $y_0$: it is independent of $y_0$.
+\end{proposition}
+
+\begin{proof}
+$\Phi_{y_0}(a) = M a + y_0 \mathbf{1}$ with $M_{ij} = x_i^{\,j}$ ($1 \le i, j \le k-1$). Factoring
+$x_i$ out of row $i$ gives $M = \operatorname{diag}(x_1,\dots,x_{k-1})\, V$ with $V$ the
+Vandermonde matrix $V_{ij} = x_i^{\,j-1}$, so $\det M = \prod_i x_i \prod_{i<j}(x_j - x_i) \neq 0$.
+An affine map whose linear part is invertible is a bijection.
+\end{proof}
+
+\noindent Equivalently, in Shamir's terms~\cite{shamir}: adjoining $(x_0, y_0') = (0, y_0')$ to the
+$k-1$ shares gives $(k-1)+1 = k$ points with distinct abscissae, and by Lemma~\ref{lem:interp}
+exactly one polynomial of degree at most $k-1$ passes through them, for each of the $P$
+candidates $y_0'$. This is the counting of Rosulek~\cite[Cor.~3.10, Thm.~3.13]{rosulek}, and
+Shamir's notion of all values being ``equally likely'' is Shannon's perfect
+secrecy~\cite{shannon}.
+
+\paragraph{Remark: degenerate configurations.}
+For $k = 3$, the points $(0,0), (1,1), (2,2)$ are collinear: they lie on $q(x) = x$, and no
+polynomial of degree exactly 2 passes through all three. Collinearity is exactly the mechanism;
+in general the obstruction is that the $k$ points lie on a polynomial of degree $< k-1$. One
+might hope to exclude such configurations. But they cannot be excluded without a leak, because
+for fixed shares there is always exactly one of them. The leading coefficient of the interpolant
+through $(0, y_0'), (x_1, y_1), \dots, (x_{k-1}, y_{k-1})$ is the divided difference
+\[
+a_{k-1}(y_0') = \frac{y_0'}{\prod_{j=1}^{k-1} (0 - x_j)}
+ + \sum_{i=1}^{k-1} \frac{y_i}{(x_i - 0)\prod_{j \ne i,\, j \ge 1} (x_i - x_j)},
+\]
+an affine function of $y_0'$ with nonzero slope~\cite[Ch.~6]{sulimayers}. It therefore
+vanishes for exactly one candidate $y_0'$: for $k = 3$, the one value that makes the three
+points collinear. A dealer who forced $a_{k-1} \neq 0$ (``degree exactly $k-1$'') would rule
+that candidate out, so any $k-1$ shareholders would know $y_0$ is one of $P - 1$ values, not $P$.
+In the example, $a_2(y_0') = y_0'/2$, so holders of $(1,1)$ and $(2,2)$ would learn $y_0 \neq 0$.
+Drawing every $a_j$ uniformly from all of $\F$ (Section~\ref{sec:split}) avoids this.
+
+\begin{proposition}[Share size]
+Each $y_i$ ranges over all of $\F$, so a share needs $\lceil \log_2 P_t \rceil = 7t+1$ bits,
+the size of the secret space. No share format can be shorter in general.
+\end{proposition}
+
+\noindent More generally, in any perfect threshold scheme each share is at least as large as
+the secret (Karnin, Greene and Hellman~\cite{kgh}); Shamir's scheme meets this bound with
+equality, which is why it is called \emph{ideal}.
+
+\paragraph{Plausibility check.}
+With too few, mistyped, or mismatched shares the reconstructed value is effectively uniform
+on $\F$. It is accepted as $y_0$ only if it is below $128^{t}$ and every base-128 digit is
+printable ($32$--$127$, tab, LF, CR). A uniform value passes with probability about
+$(99/128)^{t}$: $4\times 10^{-6}$ at $t = 48$ and below $10^{-10}$ for $t \ge 96$.
+
+\section{Share formats}\label{sec:fmt}
+
+The value $y_i \in [0, P_t)$ is written in base $b \in \{10, 16, 32\}$, zero-padded to the width
+\[
+W_b(t) = 5 \left\lceil \frac{1}{5} \left\lceil \frac{7t+1}{\log_2 b} \right\rceil \right\rceil ,
+\]
+so that $b^{W} \ge 2^{7t+1} > P_t$ and the written length never leaks the size of $y_i$;
+digits are set in groups of five, each followed by a check character (below).
+
+\begin{center}
+\begin{tabular}{@{}lclrr@{}}
+\toprule
+Format & Base & Alphabet & $t = 48$ & $t = 96$ \\
+\midrule
+\texttt{dec}       & 10 & \texttt{0--9}                                  & 105 & 205 \\
+\texttt{hex}       & 16 & \texttt{0--9 A--F}                             & 85  & 170 \\
+Crockford          & 32 & \texttt{0--9 A--Z} without \texttt{I L O U}   & 70  & 135 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent On a banner the groups are broken into the fewest balanced lines that fit the
+width. For plaintexts longer than 96 characters (configurable) $y_i$ is not printed on the
+banner at all; the share travels as text.
+Crockford's base 32~\cite{crockford} is the same positional system as base 32 with digits
+\texttt{0--9 a--v}, under the relabelling
+\[
+\texttt{0123456789abcdefghijklmnopqrstuv} \;\longmapsto\;
+\texttt{0123456789ABCDEFGHJKMNPQRSTVWXYZ},
+\]
+so the implementation translates symbols and lets the native base-32 routines do the
+arithmetic. When parsing, case is ignored and \texttt{I}, \texttt{L}~$\mapsto$~\texttt{1},
+\texttt{O}~$\mapsto$~\texttt{0}, which absorbs the usual misreadings.
+
+\subsection*{Check characters}
+On banners and in the shares file, each group of five characters $c_1 \dots c_5$ (as code
+points in $\{0,\dots,N-1\}$, $N = b \in \{10, 16, 32\}$) is followed by a check character $c_6$
+from the same alphabet, computed by the Luhn mod $N$ algorithm, the base-$N$ form of Luhn's
+check digit~\cite{luhn}. Writing $\varphi(c) = \lfloor 2c/N \rfloor + (2c \bmod N)$ for a doubled
+digit, a group is valid when
+\[
+\sum_{i \text{ even}} \varphi(c_{7-i}) + \sum_{i \text{ odd}} c_{7-i} \equiv 0 \pmod N,
+\qquad i = 1, \dots, 6 \text{ counted from the right.}
+\]
+
+\begin{proposition}[Errors detected]\label{prop:luhn}
+For even $N$: every single substitution within a group is detected, and every swap of two
+adjacent characters $a \neq b$ is detected unless $\{a, b\} = \{0, N-1\}$.
+\end{proposition}
+
+\begin{proof}
+For $c < N/2$, $\varphi(c) = 2c$, the even residues; for $c \ge N/2$, $\varphi(c) = 2c - N + 1$, the
+odd residues. So $\varphi$ is a permutation of $\{0,\dots,N-1\}$, and changing one character
+changes its term, doubled or not, by a nonzero amount mod $N$. Swapping adjacent $a, b$
+(one of them doubled) changes the sum by $\psi(a) - \psi(b)$ with $\psi(c) = \varphi(c) - c$, which is
+$c$ for $c < N/2$ and $c + 1 - N \equiv c + 1$ for $c \ge N/2$. Thus $\psi(a) \equiv \psi(b)$ forces $a = b$
+when both lie on the same side of $N/2$; otherwise, with $a < N/2 \le b$, it forces $a = b + 1 - N \ge 0$,
+i.e.\ $b = N-1$ and $a = 0$.
+\end{proof}
+
+\noindent For $N = 10$ this is the familiar blind spot $09 \leftrightarrow 90$. An exhaustive test over
+all positions and symbol pairs (on random groups) found no undetected substitution and only the
+swaps $0 \leftrightarrow N{-}1$, as predicted. A character that is missed or inserted changes the
+group's length from six, which the decoder reports by group when the spaces between groups
+survive; when they do not, the piece is cut into sixes from the right. Pieces written in groups
+of five, without check characters, are still accepted.
+
+\section{The curve}\label{sec:curve}
+
+The curve on $B_i$ is a deterministic function of $y_i$ and plays no part in reconstruction.
+
+\paragraph{Parameters.} Twenty-three numbers in $[0,1)$ are cut from $y_i$ in consecutive
+chunks of $c = \lceil (7t+1)/23 \rceil$ bits, low end first. With
+$z_j = \lfloor y_i / 2^{c(j-1)} \rfloor \bmod 2^{c}$,
+\[
+u_j = \begin{cases} z_j / 2^{c}, & c \le 30, \\ (z_j \bmod Q) / Q, & c > 30, \end{cases}
+\qquad j = 1,\dots,23,
+\]
+where $Q = 2^{30} - 35$ is prime. (At $t = 48$, $c = 15$; at $t = 96$, $c = 30$.)
+Since $23c \ge 7t+1$, every bit of $y_i$ lands in some chunk. For wide chunks the reduction
+mod $Q$ keeps every bit influential: a typo that changes $z_j$ goes unseen only if the change
+is a multiple of $Q$, a coincidence of probability about $1/Q \approx 10^{-9}$. The top chunk
+$u_{23}$ holds the fewest bits and is used for the least visible parameter, the phase of
+the weakest term.
+
+\paragraph{Parametrisation.} For $s \in [0, 13]$, matching the axis,
+\begin{align*}
+h(s) &= s + A\, e^{-s/\tau_h} \sin\!\Big(\frac{2\pi s}{\ell}\Big),
+  & A &= 0.35 + 0.4u_1,\ \ \tau_h = 1 + 2u_2,\ \ \ell = 0.9 + 0.6u_3, \\
+v(s) &= \frac{1}{M}\sum_{j=1}^{5} \frac{\alpha_j}{j}\, e^{-s/\tau_j} \sin(\omega_j s + \varphi_j),
+  & \alpha_j &= 0.4 + u_{3+j},\ \ \tau_j = 2 + 4u_{8+j}, \\
+&& \omega_j &= 0.8 + 2.5u_{13+j},\ \ \varphi_j = 2\pi u_{18+j},
+\end{align*}
+where $M$ normalises $\max_s |v(s)| = 1$. The curve is $s \mapsto (h(s), v(s))$, drawn on
+the same horizontal scale as the Fibonacci ticks.
+
+\paragraph{The loop.} The curve runs backwards wherever $h'(s) < 0$. Writing
+$\theta = 2\pi s/\ell$,
+\[
+h'(s) = 1 + A e^{-s/\tau_h}\Big(\tfrac{2\pi}{\ell}\cos\theta - \tfrac{1}{\tau_h}\sin\theta\Big),
+\]
+and the bracket has amplitude $R = \sqrt{(2\pi/\ell)^2 + \tau_h^{-2}}$. Back-tracking is
+possible only while $A R\, e^{-s/\tau_h} > 1$, that is for
+\[
+s < s^\ast = \tau_h \ln(AR).
+\]
+Since $2\pi A/\ell \in [1.47,\, 5.24)$, we have $AR > 1$ and $s^\ast > 0$ always: every banner
+folds back near the origin, and never after $s^\ast \lesssim 3 \ln 5.3 \approx 5$.
+A sharp cusp, rather than a round loop, appears where $h'(s)$ and $v'(s)$ vanish together.
+
+\paragraph{The combined banner.} The combined banner $B_\ast$ overlays the curves
+$s \mapsto (h_i(s), v_i(s))$ of all $n$ shares of a split, each in its own colour, lights
+every $x_i$ on the axis in the matching colour, and carries the split ID so that sets are
+not confused. It prints no $y_i$, but each curve is determined by its $y_i$, so $B_\ast$
+must be treated as equivalent to the plaintext (Section~\ref{sec:terms}).
+
+\paragraph{The curve as a checksum.} After transcribing $y_i$, redrawing the curve and
+comparing it with the banner verifies the transcription: a single wrong digit changes some
+$u_j$ and changes the shape. Because the chunks cover all $7t+1$ bits, this holds for a
+mistake in any position and in any share format. A change confined to $u_{23}$ (the top
+bits) is the subtlest, since it only shifts the phase of the smallest term. A typo in the
+leading digits can also push the value to $y_i \ge P_t$; such values are rejected outright.
+
+\begin{thebibliography}{99}
+\bibitem{shamir} A.~Shamir, ``How to share a secret'', \emph{Communications of the ACM}
+  \textbf{22}(11):612--613, 1979.
+\bibitem{crockford} D.~Crockford, ``Base 32'', \url{https://www.crockford.com/base32.html}.
+\bibitem{sulimayers} E.~S\"uli and D.~F.~Mayers, \emph{An Introduction to Numerical Analysis},
+  Cambridge University Press, 2003, Chapter~6 (uniqueness of the interpolating polynomial of
+  degree $\le n$ through $n+1$ distinct nodes).
+\bibitem{ringsfields} \emph{An introduction to the algebra of rings and fields}, arXiv:2508.13165,
+  Corollary~4.3.26 (two polynomials of degree $\le n$ over an integral domain that agree at
+  $n+1$ distinct points are equal).
+\bibitem{rosulek} M.~Rosulek, \emph{The Joy of Cryptography}, Oregon State University,
+  Chapter~3 ``Secret Sharing'': Thms.~3.8--3.9 (interpolation), Cor.~3.10 (counting),
+  Construction~3.11 and Thm.~3.13 (Shamir's scheme and its security).
+  \url{https://joyofcryptography.com}.
+\bibitem{hac} A.~J.~Menezes, P.~C.~van Oorschot and S.~A.~Vanstone, \emph{Handbook of Applied
+  Cryptography}, CRC Press, 1996, \S12.7, Mechanism~12.71 (Shamir's threshold scheme).
+\bibitem{stinson} D.~R.~Stinson, \emph{Cryptography: Theory and Practice}, CRC Press, 1995,
+  \S11.1 ``The Shamir threshold scheme''.
+\bibitem{kgh} E.~D.~Karnin, J.~W.~Greene and M.~E.~Hellman, ``On secret sharing systems'',
+  \emph{IEEE Transactions on Information Theory} \textbf{29}(1):35--41, 1983.
+\bibitem{shannon} C.~E.~Shannon, ``Communication theory of secrecy systems'',
+  \emph{Bell System Technical Journal} \textbf{28}(4):656--715, 1949.
+\bibitem{kerckhoffs} A.~Kerckhoffs, ``La cryptographie militaire'', \emph{Journal des sciences
+  militaires} \textbf{IX}:5--38 and 161--191, 1883.
+\bibitem{nist90a} E.~Barker and J.~Kelsey, \emph{Recommendation for Random Number Generation Using
+  Deterministic Random Bit Generators}, NIST SP~800-90A Rev.~1, 2015, Appendix~A.5.1
+  ``The Simple Discard Method''. \url{https://doi.org/10.6028/NIST.SP.800-90Ar1}.
+\bibitem{luhn} H.~P.~Luhn, ``Computer for verifying numbers'', U.S. Patent 2,950,048, 1960.
+\end{thebibliography}
+
+\end{document}

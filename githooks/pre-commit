@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# pre-commit: refuse commits that would publish a real split.
+#
+# A staged file is refused when
+#   1. it lies in an output folder of a real split: the folder, or a parent folder, holds the
+#      marker .shamir-real (written by encode.R) or a shares.txt without "# TEST SPLIT";
+#   2. it is a plaintext (plaintext*.txt outside examples/) or named *.secret / *.secret.*;
+#   3. its added lines contain something that looks like a share value: seven or more groups of
+#      5-6 digits/capitals in a row, or a run of 40+ of them. Skipped for files in a test
+#      split's folder, in examples/, or listed in .shamir-allow (one glob per line).
+#
+# Seeded test splits (--testing-insecure-seed) pass rule 1, so the examples stay committable.
+# Install once per clone:  sh githooks/install.sh      Bypass (only if sure):  git commit --no-verify
+# Plain bash 3.2 (macOS) compatible.
+
+set -u
+fail=0
+say() { printf '  %s\n' "$*" >&2; }
+block() { if [ "$fail" -eq 0 ]; then printf '\npre-commit: this commit would publish secret material.\n' >&2; fi
+          fail=1; say "$*"; }
+
+# exists in the index (staged) or the working tree
+present() { git cat-file -e ":$1" 2>/dev/null || [ -e "$1" ]; }
+# contents: staged version if there is one, else the working tree
+contents() { git show ":$1" 2>/dev/null || cat "$1" 2>/dev/null; }
+
+# rule 1: is folder $1 (or a parent) part of a split? prints "real <reason>", "test", or nothing
+split_status() {
+  d=$1
+  while :; do
+    if [ "$d" = "." ]; then p=""; else p="$d/"; fi
+    if present "${p}.shamir-real"; then printf 'real marked by %s' "${p}.shamir-real"; return; fi
+    if present "${p}shares.txt"; then
+      if contents "${p}shares.txt" | grep -q '^# TEST SPLIT'; then printf 'test'
+      else printf 'real: %s has no TEST SPLIT line' "${p}shares.txt"; fi
+      return
+    fi
+    [ "$d" = "." ] && return
+    d=$(dirname "$d")
+  done
+}
+
+allowed_globs=""
+[ -f .shamir-allow ] && allowed_globs=$(grep -v '^[[:space:]]*\(#\|$\)' .shamir-allow)
+allowed() {
+  case $1 in examples/*) return 0 ;; esac
+  for g in $allowed_globs; do case $1 in $g) return 0 ;; esac; done
+  return 1
+}
+
+SHARE_RE='(^|[^0-9A-Z])([0-9A-Z]{5,6}[[:space:]]+){6}[0-9A-Z]{5,6}([^0-9A-Z]|$)|[0-9A-Z]{40,}'
+seen_dirs=""
+
+while IFS= read -r -d '' f; do
+  # rule 1 (one message per folder)
+  dir=$(dirname "$f")
+  st=$(split_status "$dir")
+  case $st in real*)
+    case "
+$seen_dirs
+" in *"
+$dir
+"*) ;; *) seen_dirs="$seen_dirs
+$dir"; block "$dir/  is a real split (${st#real }); refusing every file in it"; ;; esac
+    continue ;;
+  esac
+  # rule 2
+  base=$(basename "$f")
+  case $f in examples/*) ;; *)
+    case $base in plaintext*.txt) block "$f: plaintext files stay out of git"; continue ;; esac ;;
+  esac
+  case $base in *.secret|*.secret.*) block "$f: named .secret"; continue ;; esac
+  # rule 3
+  [ "$st" = test ] && continue
+  allowed "$f" && continue
+  if git diff --cached -U0 --no-color --no-ext-diff -- "$f" | grep '^+' | grep -v '^+++' \
+       | grep -E -q "$SHARE_RE"; then
+    block "$f: added lines look like a share value"
+  fi
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+if [ "$fail" -ne 0 ]; then
+  printf '\n  Keep real sets in private/ (ignored) or outside the repo, then unstage with\n' >&2
+  printf '    git restore --staged <file>\n' >&2
+  printf '  If this is a false alarm, add the file to .shamir-allow, or commit with --no-verify.\n\n' >&2
+  exit 1
+fi
+exit 0

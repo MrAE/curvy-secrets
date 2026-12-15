@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Privacy: this page may not load or send anything. No network requests, no forms, no
+     third-party code. Everything typed into the decoder stays in the visitor's browser. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>You've received a piece of a secret</title>
+<style>
+  :root {
+    --bg: #fbfaf6; --panel: #ffffff; --ink: #1d1d1f; --dim: #6f6b63; --rule: #e3dfd5;
+    --frame: #1d1d1f; --acc: #e0700f; --acc2: #0f9e96; --acc3: #d6246a; --ok: #2f7d32; --bad: #b3261e;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161f; --panel: #1b1e29; --ink: #e9e4d8; --dim: #9a968d; --rule: #2c3040;
+      --frame: #4a4e5c; --acc: #ffa64d; --acc2: #4de3d9; --acc3: #ff5c9a; --ok: #8fd694; --bad: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 22px 80px; }
+  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.35rem; margin: 56px 0 12px; }
+  h3 { font-size: 1.05rem; margin: 0 0 6px; }
+  p { margin: 0 0 14px; }
+  .lede { font-size: 1.15rem; color: var(--dim); }
+  .set { display: none; margin: 18px 0 0; padding: 10px 14px; border: 1px solid var(--rule);
+         border-left: 4px solid var(--acc); border-radius: 8px; background: var(--panel); }
+  .set code { font-family: var(--mono); color: var(--acc); font-weight: 600; }
+  figure { margin: 22px 0 8px; }
+  figure svg { width: 100%; height: auto; display: block; border-radius: 10px; }
+  figcaption { font-size: 0.9rem; color: var(--dim); margin-top: 8px; }
+  ol.read { padding-left: 1.3em; }
+  ol.read li { margin-bottom: 8px; }
+  .k { font-family: var(--mono); background: var(--panel); border: 1px solid var(--rule);
+       border-radius: 5px; padding: 0 5px; font-size: 0.92em; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 16px 0; }
+  .step { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; }
+  .step b { display: block; color: var(--acc); font-family: var(--mono); font-size: 0.85rem; margin-bottom: 4px; }
+
+  /* decoder */
+  #decoder { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 18px; margin-top: 16px; }
+  .piece { border: 1px solid var(--rule); border-radius: 10px; padding: 12px 12px 10px; margin-bottom: 12px; }
+  .piece-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 8px; }
+  .piece-head label { font-size: 0.85rem; color: var(--dim); display: flex; flex-direction: column; gap: 3px; }
+  .piece-title { font-weight: 600; margin-right: auto; align-self: center; }
+  select, textarea, button { font: inherit; color: inherit; }
+  select { background: var(--bg); border: 1px solid var(--rule); border-radius: 7px; padding: 5px 8px; }
+  textarea { width: 100%; min-height: 64px; resize: vertical; overflow: hidden; background: var(--bg);
+             border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px;
+             font-family: var(--mono); font-size: 0.95rem; letter-spacing: 0.02em; }
+  textarea:focus, select:focus, button:focus-visible { outline: 2px solid var(--acc2); outline-offset: 1px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+  button { border: 1px solid var(--rule); background: var(--bg); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button.primary { background: var(--acc); border-color: var(--acc); color: #fff; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #14161f; } }
+  button.small { padding: 3px 10px; font-size: 0.85rem; }
+  #result { margin-top: 16px; min-height: 1.6em; }
+  .message { font-size: 1.35rem; line-height: 1.45; padding: 16px 18px; border-radius: 10px;
+             border: 2px solid var(--ok); white-space: pre-wrap; word-break: break-word; }
+  .note-ok { color: var(--ok); font-weight: 600; margin-bottom: 8px; }
+  /* hold-to-view: the message stays blurred unless the button below it is held down */
+  .message .text { display: inline-block; transition: filter 0.12s ease; }
+  .message.hidden .text { filter: blur(11px); user-select: none; -webkit-user-select: none; }
+  @media (prefers-reduced-motion: reduce) { .message .text { transition: none; } }
+  .hold-row { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  button.hold { padding: 12px 20px; font-weight: 600; border: 2px solid var(--acc2);
+                user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+                touch-action: none; }
+  button.hold[aria-pressed="true"] { background: var(--acc2); color: var(--bg); }
+  .hold-hint { font-size: 0.9rem; color: var(--dim); }
+  .hint { margin: 6px 2px 0; font-size: 0.88rem; min-height: 1.2em; color: var(--dim); }
+  .hint-ok { color: var(--ok); }
+  .hint-bad { color: var(--bad); }
+  .preview { margin: 4px 2px 0; font-family: var(--mono); font-size: 0.9rem; line-height: 1.9;
+             word-break: break-word; color: var(--dim); }
+  .preview:empty { display: none; }
+  .pv-label { font-family: system-ui, sans-serif; font-size: 0.8rem; margin-right: 6px; }
+  .pv-group { white-space: nowrap; padding: 1px 2px; border-radius: 4px; }
+  .pv-group-bad { outline: 2px solid var(--bad); outline-offset: 1px; }
+  .preview mark { color: inherit; border-radius: 3px; padding: 0 1px; }
+  mark.pv-bad { background: var(--bad); color: #fff; font-weight: 700; }
+  mark.pv-fold { background: #f2c14e; color: #1d1d1f; }
+  .pv-chk { opacity: 0.55; }
+  .note-bad { color: var(--bad); }
+  details { border-top: 1px solid var(--rule); padding: 12px 0; }
+  details:last-of-type { border-bottom: 1px solid var(--rule); }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { margin-top: 10px; }
+  .paste textarea { min-height: 96px; }
+  footer { margin-top: 60px; font-size: 0.9rem; color: var(--dim); }
+  a { color: var(--acc2); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>You've received a piece of a secret</h1>
+<p class="lede">The picture in your email isn't only decoration. Hidden in it is one piece of
+a short message. On its own, your piece reveals nothing at all. But when enough people
+put their pieces together, the message appears.</p>
+<p class="set" id="set">Your banner belongs to set <code id="set-id"></code>. Look for the same
+tag on the other pieces.</p>
+
+<h2>How to read your banner</h2>
+<figure>
+<svg viewBox="0 0 760 300" role="img" aria-label="A sample banner with its parts numbered">
+  <rect x="0" y="0" width="760" height="300" fill="var(--panel)"/>
+  <rect x="24" y="18" width="712" height="122" fill="none" stroke="var(--frame)" stroke-width="1.5"/>
+  <path d="M46 92 C 70 40, 86 132, 92 60 C 98 10, 120 150, 150 90 S 230 52, 300 88 S 430 110, 520 84 S 650 76, 716 82"
+        fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/>
+  <g font-family="system-ui, sans-serif" font-size="15" fill="var(--ink)" text-anchor="middle">
+    <g stroke="var(--frame)" stroke-width="1.5">
+      <line x1="46" y1="140" x2="46" y2="152"/><line x1="98" y1="140" x2="98" y2="152"/>
+      <line x1="150" y1="140" x2="150" y2="152"/><line x1="202" y1="140" x2="202" y2="152"/>
+      <line x1="410" y1="140" x2="410" y2="152"/><line x1="716" y1="140" x2="716" y2="152"/>
+    </g>
+    <line x1="306" y1="140" x2="306" y2="154" stroke="var(--acc)" stroke-width="3.5"/>
+    <text x="46" y="172">0</text><text x="98" y="172">1</text><text x="150" y="172">2</text>
+    <text x="202" y="172">3</text><text x="410" y="172">8</text><text x="716" y="172">13</text>
+    <text x="306" y="172" fill="var(--acc)" font-weight="700">5</text>
+  </g>
+  <g font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14">
+    <text x="24" y="212" fill="var(--dim)">Crockford</text>
+    <text x="24" y="238" fill="var(--dim)">#11DC</text>
+    <text x="150" y="212" fill="var(--ink)">5X1KTF 0W3ACW 9QPM2J B7R4HB 6NZDVW 1T8YET 4KF0QR</text>
+    <text x="150" y="238" fill="var(--ink)">JD2XWM 7C5MAM 0VR9GA H3BNP2 8EYK1G TQ6WZD 2SD4J0</text>
+  </g>
+  <g font-family="system-ui, sans-serif" font-size="13" font-weight="700">
+    <circle cx="336" cy="166" r="11" fill="var(--acc3)"/><text x="336" y="171" fill="#fff" text-anchor="middle">1</text>
+    <circle cx="576" cy="226" r="11" fill="var(--acc3)"/><text x="576" y="231" fill="#fff" text-anchor="middle">2</text>
+    <circle cx="124" cy="207" r="11" fill="var(--acc3)"/><text x="124" y="212" fill="#fff" text-anchor="middle">3</text>
+    <circle cx="90" cy="234" r="11" fill="var(--acc3)"/><text x="90" y="239" fill="#fff" text-anchor="middle">4</text>
+  </g>
+  <text x="380" y="282" font-family="system-ui, sans-serif" font-size="13" fill="var(--dim)" text-anchor="middle">(an illustration: your banner's colours, curve and digits will differ)</text>
+</svg>
+<figcaption>The four things to look for on your banner.</figcaption>
+</figure>
+<ol class="read">
+  <li><b>The bright number on the axis</b> is your piece's number (from 1 to 34).</li>
+  <li><b>The lines of letters and digits</b> are your piece itself. They come in groups of
+      six: five characters of your piece plus a check character, so the decoder can tell you
+      exactly which group has a typo.</li>
+  <li><b>The small grey word</b> says how the piece is written: <span class="k">Crockford</span>,
+      <span class="k">hex</span> or <span class="k">dec</span>.</li>
+  <li><b>The tag</b>, like <span class="k">#11DC</span>, names the set. Pieces only fit
+      together if their tags match.</li>
+</ol>
+<p>If your banner has no digits on it, the sender will have sent your piece as text
+alongside it.</p>
+
+<h2>How to reveal the message</h2>
+<div class="steps">
+  <div class="step"><b>STEP 1</b>Find the others who received a banner with the same tag.</div>
+  <div class="step"><b>STEP 2</b>Get together (or swap pieces by message). You'll need as many
+    pieces as the sender chose, often three.</div>
+  <div class="step"><b>STEP 3</b>Type or paste the pieces below and press
+    <i>Reveal</i>. With enough of them, the message appears.</div>
+</div>
+
+<h2 id="decode">Decoder</h2>
+<p>Everything happens on your own device: this page cannot send what you type anywhere,
+and it works offline too.</p>
+<div id="decoder">
+  <div id="pieces"></div>
+  <div class="row">
+    <button type="button" id="add">+ Add another piece</button>
+    <button type="button" class="primary" id="reveal">Reveal the message</button>
+    <button type="button" id="clear">Clear everything</button>
+  </div>
+  <div id="result" aria-live="polite"></div>
+  <details class="paste">
+    <summary>Paste several pieces at once</summary>
+    <p>If you have the pieces as text, one per line, like
+      <span class="k">5&nbsp;&nbsp;crockford&nbsp;&nbsp;5X1KTF 0W3ACW …</span>, paste them here.</p>
+    <textarea id="bulk" spellcheck="false" autocomplete="off" aria-label="Pieces, one per line"></textarea>
+    <div class="row"><button type="button" id="bulk-go">Use these lines</button></div>
+  </details>
+</div>
+
+<h2>Questions</h2>
+<details>
+  <summary>Why can't I read the message from my piece alone?</summary>
+  <p>Think of a straight line on a graph. If you know one point on it, the line could still
+  go in any direction, so you know nothing about where it crosses the vertical axis. With two
+  points, there's exactly one line, and you can read off where it crosses. This works the
+  same way, with a gentle curve instead of a straight line and the message hidden where it
+  crosses the axis. With fewer pieces than needed, every possible message is equally likely.</p>
+</details>
+<details>
+  <summary>How many pieces are needed?</summary>
+  <p>The sender chose that when making the banners; it's often three. You don't need to know
+  the number: if you enter enough pieces, the message appears; if not, the decoder says so.
+  Extra pieces never hurt.</p>
+</details>
+<details>
+  <summary>It didn't work. What now?</summary>
+  <p>Check that every piece has the same tag, that each piece's bright number is chosen
+  correctly, and that the grey word matches. Then look at the line under each piece: any
+  group of six outlined in red has a mistake in it (a wrong or missing character), so
+  compare just that group with the banner. You don't need to worry about spaces, capital letters, or mixing up
+  the letter O with zero, or I and L with one.</p>
+</details>
+<details>
+  <summary>What is the picture with all the curves together?</summary>
+  <p>That's the "combined" banner: every piece's curve drawn in its own colour. It's sent
+  at the end as a souvenir, once the message is out.</p>
+</details>
+<details>
+  <summary>Is it safe to type my piece here?</summary>
+  <p>Yes. The page has no connection to the internet once it has loaded: its built-in
+  security settings block it from sending anything. You can also save the page and use it
+  with your Wi-Fi switched off.</p>
+</details>
+<details>
+  <summary>Where does this idea come from?</summary>
+  <p>It's a method published by the cryptographer Adi Shamir in 1979, "How to Share a
+  Secret", still used today to protect important keys. For the full mathematics behind
+  these banners, see <a id="math-link" href="shamir-banners.pdf">the write-up (PDF)</a>.</p>
+</details>
+
+<footer>Made with Shamir's secret sharing (1979). Nothing on this page is stored or sent anywhere.</footer>
+</main>
+
+<script>
+/* ===== DECODER-BEGIN: pure functions, mirrored from R/shamir.R and R/encodings.R ===== */
+const TIERS = [48, 96, 192, 384, 768];
+const DELTA = { 48: 241n, 96: 583n, 192: 2467n, 384: 561n, 768: 1041n };
+const XS = Array.from({ length: 34 }, (_, i) => i + 1);      // axis numbers 1..34
+const BASE = { dec: 10, hex: 16, crockford: 32 };
+const CROC = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+class DecodeError extends Error {}
+
+function primeFor(t) { return (1n << BigInt(7 * t)) + DELTA[t]; }
+function widthFor(fmt, t) {
+  const w = Math.ceil((7 * t + 1) / Math.log2(BASE[fmt]));
+  return 5 * Math.ceil(w / 5);
+}
+function tierFromWidth(fmt, w) {
+  for (const t of TIERS) if (widthFor(fmt, t) === w) return t;
+  return null;
+}
+function mod(a, p) { const r = a % p; return r < 0n ? r + p : r; }
+function inv(a, p) {                       // extended Euclid
+  let [r0, r1] = [p, mod(a, p)], [t0, t1] = [0n, 1n];
+  while (r1 !== 0n) { const q = r0 / r1; [r0, r1] = [r1, r0 - q * r1]; [t0, t1] = [t1, t0 - q * t1]; }
+  if (r0 !== 1n) throw new DecodeError("not invertible");
+  return mod(t0, p);
+}
+
+const ALPHABET = { dec: "0123456789", hex: "0123456789ABCDEF", crockford: CROC };
+const LOOKALIKE = { O: "0", I: "1", L: "1" };     // never digits in any of the three formats
+
+/* Characters that are only separators: dropped silently. Everything else is kept and
+   checked, so nothing that might be a digit can disappear without a report. */
+const SEPARATOR = /[\s\u200B-\u200D\u2060\uFEFF\-\u2010-\u2015_.,:;'"`\u2018\u2019\u201C\u201D\/\\()[\]{}]/u;
+
+/* Look-alikes from other scripts and symbols, folded to the Latin letter or digit they
+   imitate (Cyrillic and Greek capitals and smalls, slashed and circled zeros, etc.). */
+const HOMOGLYPH = {};
+[["АаÀÁÂÃÄÅàáâãäåΑα", "A"], ["ВвΒβ", "B"], ["СсϹϲ", "C"], ["ЕеЁёÈÉÊËèéêëΕε", "E"],
+ ["НнΗ", "H"], ["ІіÌÍÎÏìíîïΙι", "I"], ["Јј", "J"], ["КкΚκ", "K"], ["МмΜ", "M"],
+ ["Νν", "N"], ["ОоÒÓÔÕÖòóôõöΟοσ", "O"], ["РрΡρ", "P"], ["Ѕѕ", "S"], ["ТтΤτ", "T"],
+ ["ХхΧχ", "X"], ["УуΥ", "Y"], ["Ζ", "Z"], ["ØøØ∅⊘°○◯〇⦰", "0"], ["|ǀ", "1"]]
+  .forEach(([chars, to]) => { for (const c of chars) HOMOGLYPH[c] = to; });
+
+function hexCode(c) { return "U+" + c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0"); }
+
+/* Clean and check one written value against its format's alphabet. Returns
+   { s, fixed: {O: n, I: n, L: n}, folded: {"О→0 (U+041E)": n}, bad: [{ ch, code, pos }] }.
+   pos is 1-based among the non-separator characters. */
+function checkValue(text, fmt) {
+  const alpha = ALPHABET[fmt], fixed = {}, folded = {}, bad = [], items = [];
+  let s = "", pos = 0;
+  for (const c0 of String(text).normalize("NFKC")) {
+    if (SEPARATOR.test(c0)) continue;
+    pos += 1;
+    let c = c0, kind = "ok";
+    if (c in HOMOGLYPH) {
+      kind = "folded";
+      c = HOMOGLYPH[c];
+      const to = LOOKALIKE[c] || c;
+      const key = `"${c0}"\u2192${to} (${hexCode(c0)})`;
+      folded[key] = (folded[key] || 0) + 1;
+    }
+    c = c.toUpperCase();
+    if (c in LOOKALIKE) {
+      if (c0.toUpperCase() === c) { fixed[c] = (fixed[c] || 0) + 1; kind = "folded"; }
+      c = LOOKALIKE[c];
+    }
+    if (!alpha.includes(c)) {
+      bad.push({ ch: c0, code: hexCode(c0), pos });
+      items.push({ orig: c0, out: c0, kind: "bad", code: hexCode(c0), pos });
+      continue;
+    }
+    items.push({ orig: c0, out: c, kind, code: hexCode(c0), pos });
+    s += c;
+  }
+  return { s, fixed, folded, bad, items };
+}
+/* Formats whose alphabet accepts the text (after look-alike fixes). */
+function formatsAccepting(text) {
+  return Object.keys(ALPHABET).filter(f => checkValue(text, f).bad.length === 0);
+}
+function describeBad(bad, fmt) {
+  const shown = bad.slice(0, 4).map(b => /^[\x21-\x7E]$/.test(b.ch) ? `"${b.ch}" at position ${b.pos}`
+                                                                    : `"${b.ch}" (${b.code}) at position ${b.pos}`).join(", ");
+  const more = bad.length > 4 ? ` and ${bad.length - 4} more` : "";
+  const name = fmt === "crockford" ? "Crockford" : fmt;
+  return `${shown}${more} can't appear in a ${name} piece`;
+}
+
+/* ---- check characters (Luhn mod N, N = 10/16/32), mirrored from R/encodings.R ----
+   On banners each group is 5 data characters + 1 check character. */
+function luhnSum(codes, n, doubleFirst) {
+  let f = doubleFirst ? 2 : 1, sum = 0;
+  for (let k = codes.length - 1; k >= 0; k--) { const a = f * codes[k]; sum += Math.floor(a / n) + (a % n); f = 3 - f; }
+  return sum;
+}
+function luhnValid(g6, fmt) {
+  const A = ALPHABET[fmt], n = A.length;
+  return luhnSum([...g6].map(c => A.indexOf(c)), n, false) % n === 0;
+}
+function luhnCheckChar(g5, fmt) {
+  const A = ALPHABET[fmt], n = A.length;
+  return A[(n - luhnSum([...g5].map(c => A.indexOf(c)), n, true) % n) % n];
+}
+
+/* Analyse one written piece. Tokens are separated by whitespace; within a token, other
+   separators are dropped and look-alikes folded (checkValue). Returns
+   { mode: "check" | "plain", groups: [{ items, status, index }], issues, bad, fixed, folded, data }.
+   status: ok | fail (check failed) | short | long | padded (leading zeros restored). */
+function analyzePiece(text, fmt) {
+  const a = analyzeTokens(text, fmt);
+  // If the spaced groups don't check out (e.g. a line break fell inside a group), try the
+  // piece with all whitespace removed, cut into sixes from the right; use it if it passes.
+  if (((a.mode === "check" && a.issues.length) || a.mode === "plain") && !a.bad.length) {
+    const b = analyzeTokens(String(text).replace(/\s+/g, ""), fmt);
+    if (b.mode === "check" && !b.issues.length && !b.bad.length) return b;
+  }
+  return a;
+}
+function analyzeTokens(text, fmt) {
+  const clean = String(text).normalize("NFKC").replace(/[\u200B-\u200D\u2060\uFEFF]/g, "");
+  const fixed = {}, folded = {}, bad = [];
+  let pos = 0;
+  let toks = clean.split(/\s+/).filter(Boolean).map(tok => {
+    const r = checkValue(tok, fmt);
+    for (const [k, v] of Object.entries(r.fixed)) fixed[k] = (fixed[k] || 0) + v;
+    for (const [k, v] of Object.entries(r.folded)) folded[k] = (folded[k] || 0) + v;
+    const items = r.items.map(it => ({ ...it, pos: (pos += 1) }));
+    for (const it of items) if (it.kind === "bad") bad.push({ ch: it.orig, code: it.code, pos: it.pos });
+    return items;
+  }).filter(t => t.length);
+  const out = { mode: "plain", groups: [], issues: [], bad, fixed, folded, data: "" };
+  if (!toks.length) return out;
+  const lens = toks.map(t => t.length);
+  const plainW = TIERS.map(t => widthFor(fmt, t)), checkW = plainW.map(w => w * 6 / 5);
+  out.mode = toks.length === 1
+    ? ((checkW.includes(lens[0]) || (lens[0] % 6 === 0 && !plainW.includes(lens[0]))) ? "check" : "plain")
+    : (lens.filter(l => l % 6 === 0).length >= lens.filter(l => l === 5).length ? "check" : "plain");
+  const str = items => items.map(it => it.out).join("");
+  if (out.mode === "plain") {
+    const all = toks.flat();
+    for (let k = 0; k < all.length; k += 5) out.groups.push({ items: all.slice(k, k + 5), status: "ok", index: k / 5 + 1 });
+    out.data = str(all);
+    return out;
+  }
+  if (toks.length === 1 && lens[0] > 6) {          // no spaces: cut into 6s from the right
+    const t = toks[0], parts = [];
+    for (let end = t.length; end > 0; end -= 6) parts.unshift(t.slice(Math.max(0, end - 6), end));
+    toks = parts;
+  }
+  let gi = 0;
+  toks.forEach((tok, k) => {
+    const len = tok.length;
+    let parts;
+    if (len % 6 === 0) { parts = []; for (let q = 0; q < len; q += 6) parts.push(tok.slice(q, q + 6)); }
+    else if (k === 0 && len < 6) {
+      gi += 1;
+      const padded = "0".repeat(6 - len) + str(tok);
+      const ok = !tok.some(it => it.kind === "bad") && luhnValid(padded, fmt);
+      out.groups.push({ items: tok, status: ok ? "padded" : "short", index: gi });
+      if (ok) out.data += padded.slice(0, 5);
+      else out.issues.push(`Group ${gi} (“${str(tok)}”) has ${len} character${len > 1 ? "s" : ""} instead of 6: one was missed.`);
+      return;
+    } else {
+      gi += 1;
+      out.groups.push({ items: tok, status: len < 6 ? "short" : "long", index: gi });
+      out.issues.push(len < 6
+        ? `Group ${gi} (“${str(tok)}”) has ${len} characters instead of 6: one was missed.`
+        : `Group ${gi} (“${str(tok)}”) has ${len} characters: an extra one, or two groups ran together.`);
+      return;
+    }
+    for (const g of parts) {
+      gi += 1;
+      const hasBad = g.some(it => it.kind === "bad");
+      const ok = !hasBad && luhnValid(str(g), fmt);
+      out.groups.push({ items: g, status: ok ? "ok" : "fail", index: gi });
+      if (ok) out.data += str(g).slice(0, 5);
+      else out.issues.push(hasBad
+        ? `Group ${gi} (“${str(g)}”) contains a character that can't appear here.`
+        : `Group ${gi} (“${str(g)}”) fails its check: one of these six characters is wrong.`);
+    }
+  });
+  return out;
+}
+
+/* Parse one written share value. Returns { y, width }. */
+function parseValue(text, fmt) {
+  fmt = String(fmt).toLowerCase();
+  if (!(fmt in BASE)) throw new DecodeError(`Unknown format "${fmt}".`);
+  const a = analyzePiece(text, fmt);
+  if (!a.groups.length) throw new DecodeError("empty");
+  if (a.bad.length) throw new DecodeError(describeBad(a.bad, fmt));
+  if (a.issues.length) throw new DecodeError(a.issues.join(" "));
+  const s = a.data, width = s.length;
+  if (fmt === "dec") return { y: BigInt(s), width };
+  if (fmt === "hex") return { y: BigInt("0x" + s), width };
+  let y = 0n;
+  for (const c of s) y = y * 32n + BigInt(CROC.indexOf(c));
+  return { y, width };
+}
+
+/* shares: [{ x, fmt, text }]  ->  plaintext string (throws DecodeError with a friendly message) */
+function reconstruct(shares) {
+  const byX = new Map();
+  for (const sh of shares) {
+    const x = Number(sh.x);
+    if (!XS.includes(x)) throw new DecodeError(`${sh.x} isn't a bright number; those run from 1 to 34.`);
+    let v;
+    try { v = parseValue(sh.text, sh.fmt); }
+    catch (e) { throw new DecodeError(`The piece with bright number ${x}: ${e.message.replace(/\.$/, "")}.`); }
+    const wt = tierFromWidth(String(sh.fmt).toLowerCase(), v.width);
+    if (wt !== null && v.y >= primeFor(wt))
+      throw new DecodeError(`The piece with bright number ${x} looks mistyped near the start.`);
+    if (byX.has(x)) {
+      if (byX.get(x).y !== v.y) throw new DecodeError(`The piece with bright number ${x} was entered twice with different characters.`);
+      continue;
+    }
+    byX.set(x, { x: BigInt(x), y: v.y, wt });
+  }
+  const pts = [...byX.values()];
+  if (pts.length < 2) throw new DecodeError("Add at least two pieces with different numbers.");
+  const wts = [...new Set(pts.map(p => p.wt).filter(w => w !== null))];
+  if (wts.length > 1) throw new DecodeError("These pieces have different lengths, so they come from different sets.");
+  let ymax = 0n; for (const p of pts) if (p.y > ymax) ymax = p.y;
+  let t = TIERS.find(tt => ymax < primeFor(tt));
+  if (t === undefined) throw new DecodeError("A piece is far too long; please check it.");
+  if (wts.length === 1 && wts[0] > t) t = wts[0];
+  const P = primeFor(t);
+  let y0 = 0n;
+  for (let i = 0; i < pts.length; i++) {
+    let num = 1n, den = 1n;
+    for (let j = 0; j < pts.length; j++) if (j !== i) { num *= pts[j].x; den *= pts[j].x - pts[i].x; }
+    y0 = mod(y0 + pts[i].y * num * inv(den, P), P);
+  }
+  if (y0 >= (1n << BigInt(7 * t))) throw new DecodeError("NOT_READABLE");
+  const codes = [];
+  for (let d = y0; d > 0n; d >>= 7n) codes.push(Number(d & 127n));
+  codes.reverse();
+  if (codes.some(c => c < 32 && c !== 9 && c !== 10 && c !== 13)) throw new DecodeError("NOT_READABLE");
+  return String.fromCharCode(...codes);
+}
+
+/* Pieces as text: a piece starts with a line "x format value…" (e.g. "5 crockford 5X1KT …");
+   any following line that doesn't start that way continues the same piece, so values that an
+   email client wrapped onto several lines still work. Lines starting with '#' are ignored. */
+const START = /^(\d+)\s+(crockford|hex|dec)(?:\s+|$)(.*)$/i;
+function parseLines(text) {
+  const out = [];
+  for (const raw of String(text).normalize("NFKC").split(/\r\n|\r|\n|\u2028|\u2029/)) {
+    const line = raw.replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
+    if (!line || line.startsWith("#")) continue;
+    const m = line.match(START);
+    if (m) out.push({ x: Number(m[1]), fmt: m[2].toLowerCase(), text: m[3] });
+    else if (out.length) out[out.length - 1].text += " " + line;
+    else throw new DecodeError(`Can't read the line "${line.slice(0, 40)}…": a piece should start with its number and format, like "5 crockford".`);
+  }
+  return out;
+}
+/* ===== DECODER-END ===== */
+
+/* ===== page wiring ===== */
+(function () {
+  const $ = id => document.getElementById(id);
+  const idParam = new URLSearchParams(location.search).get("id");
+  if (idParam && /^[0-9A-Fa-f]{4}$/.test(idParam)) {
+    $("set-id").textContent = "#" + idParam.toUpperCase();
+    $("set").style.display = "block";
+  }
+
+  let n = 0;
+  function addPiece(init = {}) {
+    n += 1;
+    const div = document.createElement("div");
+    div.className = "piece";
+    const xOpts = XS.map(x => `<option value="${x}">${x}</option>`).join("");
+    div.innerHTML = `
+      <div class="piece-head">
+        <span class="piece-title">Piece</span>
+        <label>Bright number<select class="x" aria-label="Bright number on the axis">
+          <option value="">choose…</option>${xOpts}</select></label>
+        <label>Grey word<select class="fmt" aria-label="Grey word next to the digits">
+          <option value="crockford">Crockford</option><option value="hex">hex</option>
+          <option value="dec">dec</option></select></label>
+        <button type="button" class="small remove" aria-label="Remove this piece">Remove</button>
+      </div>
+      <textarea class="val" spellcheck="false" autocomplete="off" autocapitalize="characters"
+        aria-label="The letters and digits of this piece" placeholder="Type or paste the letters and digits"></textarea>
+      <p class="hint" aria-live="polite"></p>
+      <div class="preview" aria-hidden="true"></div>`;
+    if (init.x) div.querySelector(".x").value = String(init.x);
+    if (init.fmt) div.querySelector(".fmt").value = init.fmt;
+    if (init.text) div.querySelector(".val").value = init.text;
+    div.querySelector(".remove").addEventListener("click", () => { div.remove(); renumber(); });
+    const ta = div.querySelector(".val"), fmtSel = div.querySelector(".fmt");
+    ta.addEventListener("input", () => { grow(ta); hint(div); });
+    fmtSel.addEventListener("change", () => hint(div));
+    $("pieces").appendChild(div);
+    grow(ta); renumber(); hint(div);
+  }
+
+  /* "What the decoder read": the piece in its groups. A group that fails its check, or has
+     the wrong length, is outlined in red; a character the decoder can't use is red; a
+     look-alike it converted is amber (tooltip shows the original); check characters are dimmed. */
+  function renderPreview(a) {
+    if (!a.groups.length) return "";
+    const label = `<span class="pv-label">Decoder reads:</span>`;
+    return label + a.groups.map(g => {
+      const chars = g.items.map((it, q) => {
+        const ch = esc(it.out);
+        const chk = a.mode === "check" && g.status !== "short" && g.status !== "long" && q === g.items.length - 1;
+        if (it.kind === "bad") return `<mark class="pv-bad" title="${esc(it.orig)} (${it.code}) at position ${it.pos}: not allowed">${ch}</mark>`;
+        if (it.kind === "folded") return `<mark class="pv-fold${chk ? " pv-chk" : ""}" title="read ${esc(it.orig)} (${it.code}) as ${ch}">${ch}</mark>`;
+        return chk ? `<span class="pv-chk" title="check character">${ch}</span>` : ch;
+      }).join("");
+      const badGroup = g.status === "fail" || g.status === "short" || g.status === "long";
+      const tip = g.status === "fail" ? "fails its check" : g.status === "short" ? "a character is missing"
+                : g.status === "long" ? "too many characters" : "";
+      return `<span class="pv-group${badGroup ? " pv-group-bad" : ""}"${tip ? ` title="group ${g.index}: ${tip}"` : ""}>${chars}</span>`;
+    }).join(" ");
+  }
+
+  /* Live check of one piece against its chosen format. */
+  const EXPECTED = {};
+  for (const f of Object.keys(BASE)) EXPECTED[f] = TIERS.map(t => widthFor(f, t));
+  function hint(div) {
+    const el = div.querySelector(".hint"), fmt = div.querySelector(".fmt").value;
+    const text = div.querySelector(".val").value;
+    el.className = "hint";
+    const pv = div.querySelector(".preview");
+    if (!text.trim()) { el.textContent = ""; pv.innerHTML = ""; return; }
+    const a = analyzePiece(text, fmt);
+    pv.innerHTML = renderPreview(a);
+    const name = fmt === "crockford" ? "Crockford" : fmt;
+    if (a.bad.length) {
+      const others = formatsAccepting(text).filter(f => f !== fmt)
+        .map(f => f === "crockford" ? "Crockford" : f);
+      el.classList.add("hint-bad");
+      if (others.length && a.bad.length >= 3) {
+        const letters = [...new Set(a.bad.map(b => b.ch))].slice(0, 5).join(", ");
+        el.textContent = `✗ This looks like a ${others.join(" or ")} piece, not ${name}: it has ` +
+          `characters ${name} never uses (${letters}…). Check the grey word on the banner.`;
+      } else {
+        el.textContent = "✗ " + describeBad(a.bad, fmt) + "." +
+          (others.length ? ` They would fit ${others.join(" or ")}: check the grey word on the banner.` :
+                           " Please check those characters.") +
+          (a.mode === "check" && a.issues.length ? ` ${a.issues.length} group${a.issues.length > 1 ? "s" : ""} outlined below need${a.issues.length > 1 ? "" : "s"} checking.` : "");
+      }
+      return;
+    }
+    if (a.issues.length) {
+      el.classList.add("hint-bad");
+      el.textContent = "✗ " + a.issues.slice(0, 3).join(" ") +
+        (a.issues.length > 3 ? ` (and ${a.issues.length - 3} more groups)` : "");
+      return;
+    }
+    const notes = [];
+    const fx = Object.entries(a.fixed).map(([c, n]) => `${n} letter ${c}${n > 1 ? "'s" : ""} as ${LOOKALIKE[c]}`);
+    if (fx.length) notes.push("read " + fx.join(", "));
+    const fo = Object.entries(a.folded).map(([k, n]) => `${n}\u00D7 ${k}`);
+    if (fo.length) notes.push("read look-alike characters: " + fo.join(", "));
+    const full = EXPECTED[fmt].map(w => w / 5);                // groups in a full piece, per tier
+    const ng = a.groups.length;
+    if (a.mode === "check") {
+      notes.push(`all ${ng} groups pass their checks`);
+      if (!full.includes(ng) && ng < full[0])
+        notes.push(`a full ${name} piece has ${full[0]} groups; fine if leading all-zero groups were left off`);
+    } else {
+      const n = a.data.length, exp = EXPECTED[fmt];
+      notes.push(`no check characters (an older banner), ${n} characters`);
+      if (!exp.includes(n) && n < exp[0]) notes.push(`a full ${name} piece has ${exp[0]}; some may be missing`);
+    }
+    el.classList.add("hint-ok");
+    el.textContent = "✓ " + notes.join("; ") + ".";
+  }
+
+  function grow(ta) { ta.style.height = "auto"; ta.style.height = Math.max(64, ta.scrollHeight + 2) + "px"; }
+  function renumber() {
+    document.querySelectorAll(".piece .piece-title").forEach((el, i) => { el.textContent = "Piece " + (i + 1); });
+  }
+  function show(html) { $("result").innerHTML = html; }
+
+  /* Hold-to-view. Visual only: it guards against someone glancing at the screen,
+     not against screenshots or anyone with the device in hand. */
+  function wireHold() {
+    const msg = $("msg"), btn = $("hold");
+    let held = false;
+    const set = on => {
+      held = on;
+      msg.classList.toggle("hidden", !on);
+      msg.setAttribute("aria-hidden", on ? "false" : "true");
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.textContent = on ? "Showing: release to hide" : "Press and hold to view";
+    };
+    btn.addEventListener("pointerdown", e => { e.preventDefault(); btn.setPointerCapture(e.pointerId); set(true); });
+    for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) btn.addEventListener(ev, () => set(false));
+    btn.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); set(true); } });
+    btn.addEventListener("keyup", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); set(false); } });
+    btn.addEventListener("blur", () => set(false));
+    btn.addEventListener("contextmenu", e => e.preventDefault());       // long-press menu on phones
+    btn.addEventListener("click", e => e.preventDefault());
+    msg.addEventListener("copy", e => { if (!held) e.preventDefault(); });
+  }
+  document.addEventListener("visibilitychange", () => {
+    const m = $("msg"), b = $("hold");
+    if (document.hidden && m) { m.classList.add("hidden"); m.setAttribute("aria-hidden", "true");
+      if (b) { b.setAttribute("aria-pressed", "false"); b.textContent = "Press and hold to view"; } }
+  });
+  window.addEventListener("blur", () => { const m = $("msg"); if (m) m.classList.add("hidden"); });
+  function esc(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+  function reveal() {
+    const shares = [...document.querySelectorAll(".piece")]
+      .map(d => ({ x: d.querySelector(".x").value, fmt: d.querySelector(".fmt").value, text: d.querySelector(".val").value }))
+      .filter(s => s.text.trim() !== "");
+    if (shares.some(s => !s.x)) { show(`<p class="note-bad">Choose the bright number for every piece you've filled in.</p>`); return; }
+    try {
+      const msg = reconstruct(shares);
+      show(`<p class="note-ok">You did it! The message is ready.</p>
+        <div class="message hidden" id="msg" aria-hidden="true"><span class="text">${esc(msg)}</span></div>
+        <div class="hold-row">
+          <button type="button" class="hold" id="hold" aria-pressed="false"
+            aria-describedby="hold-hint">Press and hold to view</button>
+          <span class="hold-hint" id="hold-hint">The message stays blurred unless you hold the
+            button (or the space bar while it's selected).</span>
+        </div>`);
+      wireHold();
+    } catch (e) {
+      if (!(e instanceof DecodeError)) { show(`<p class="note-bad">Something went wrong. Please check the pieces.</p>`); return; }
+      if (e.message === "NOT_READABLE")
+        show(`<p class="note-bad">Not yet. That didn't produce a readable message. Most likely more pieces
+          are needed. Otherwise a character may be mistyped, or a piece comes from a different set
+          (check the # tags).</p>`);
+      else show(`<p class="note-bad">${esc(e.message)}</p>`);
+    }
+  }
+
+  $("add").addEventListener("click", () => addPiece());
+  $("reveal").addEventListener("click", reveal);
+  $("clear").addEventListener("click", () => {
+    $("pieces").innerHTML = ""; $("bulk").value = ""; show(""); for (let i = 0; i < 3; i++) addPiece();
+  });
+  $("bulk-go").addEventListener("click", () => {
+    try {
+      const lines = parseLines($("bulk").value);
+      if (!lines.length) return;
+      $("pieces").innerHTML = "";
+      for (const l of lines) addPiece(l);
+      show(`<p>Added ${lines.length} piece${lines.length > 1 ? "s" : ""}. Press <i>Reveal the message</i>.</p>`);
+    } catch (e) { show(`<p class="note-bad">${esc(e.message)}</p>`); }
+  });
+  for (let i = 0; i < 3; i++) addPiece();
+})();
+</script>
+</body>
+</html>
