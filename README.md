@@ -233,7 +233,7 @@ Rscript decode.R collected.txt
 ### Reconstructing in Python (no R needed)
 
 ```python
-# private primes: P_t = 2**(7t) + DELTA[t], the least prime above 128**t (see R/shamir.R)
+# primes (public; the scheme does not rely on hiding them): P_t = 2**(7t) + DELTA[t], the least prime above 128**t (see R/shamir.R)
 DELTA = {48: 241, 96: 583, 192: 2467, 384: 561, 768: 1041}
 B32H, CROC = "0123456789abcdefghijklmnopqrstuv", "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
@@ -367,6 +367,15 @@ Serve it as a standalone file rather than inside a site template: the page's sec
 policy blocks outside scripts and styles, so a template's analytics or theme files
 would not load on it.
 
+**Hosting it next to your homepage (GitHub Pages).** No copy is needed:
+`.github/workflows/pages.yml` publishes only `web/` from this repository whenever it changes
+on `main`. Turn it on once under *Settings → Pages → Source: GitHub Actions*. If your homepage is
+a GitHub Pages user site (`<you>.github.io`, or your custom domain), this repository's page
+appears under it at `https://<your domain>/<this repo's name>/`, and that is the address for
+`--url`. A short repository name keeps the QR code small. On a free plan Pages needs the
+repository to be public. That is fine with the git safeguards above, but it is the reason
+they matter.
+
 ## Changing the primes or tiers
 
 Edit `TIERS` and `DELTA` in `R/shamir.R` (sender and receiver must agree). Each
@@ -391,6 +400,7 @@ ON-HOLD.md            checklist of paused work
 kids.R                kids' card generator (k = 2 lines on graph paper)
 R/insert_tex.R        print-ready envelope inserts typeset with pdflatex/xelatex (TikZ + qrcode)
 R/insert.R            the same inserts drawn in R graphics (--latex none)
+.github/workflows/pages.yml   publishes web/ (only) to GitHub Pages
 githooks/             pre-commit hook + install.sh (keeps real splits out of git)
 .gitignore, .shamir-allow   ignored secrets; files the hook's content check skips
 examples/             48- and 141-char examples; holiday/ has a 21-card set with inserts and kids' drafts
