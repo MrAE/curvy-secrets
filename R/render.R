@@ -91,7 +91,7 @@ render_banner <- function(share, file, enc = "crockford", theme = "dark",
   nr  <- if (show_share) max(2, length(rows)) else 1
   off <- (nr - 2) * rowh + (scale - 1) * 2 * ROW_H; H <- 600 + off
 
-  png(file, width = 1800, height = H, res = 150, bg = th$bg); on.exit(dev.off())
+  png(file, width = 1800, height = H, res = 150, bg = th$bg, type = "cairo"); on.exit(dev.off())
   par(mar = c(0, 0, 0, 0)); plot.new()
   plot.window(c(0, 1800), c(0, H), xaxs = "i", yaxs = "i")
 
@@ -133,7 +133,7 @@ render_banner <- function(share, file, enc = "crockford", theme = "dark",
 render_combined <- function(shares, file, theme = "dark") {
   th  <- THEMES[[theme]]
   off <- -ROW_H; H <- 600 + off                      # one text row: the tag
-  png(file, width = 1800, height = H, res = 150, bg = th$bg); on.exit(dev.off())
+  png(file, width = 1800, height = H, res = 150, bg = th$bg, type = "cairo"); on.exit(dev.off())
   par(mar = c(0, 0, 0, 0)); plot.new()
   plot.window(c(0, 1800), c(0, H), xaxs = "i", yaxs = "i")
   A <- axis_of(shares[[1]]); xs <- sapply(shares, `[[`, "x")

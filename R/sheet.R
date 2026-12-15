@@ -9,7 +9,7 @@ stack_pngs <- function(files, out, gap_col = "#777777", gap = 40) {
   ims <- lapply(files, png::readPNG)
   w <- unique(vapply(ims, ncol, 0L)); if (length(w) != 1) stop("banners differ in width", call. = FALSE)
   hs <- vapply(ims, nrow, 0L); H <- sum(hs) + gap * (length(hs) - 1)
-  png(out, width = w, height = H, bg = gap_col); on.exit(dev.off())
+  png(out, width = w, height = H, bg = gap_col, type = "cairo"); on.exit(dev.off())
   par(mar = c(0, 0, 0, 0)); plot.new()
   plot.window(c(0, w), c(0, H), xaxs = "i", yaxs = "i")
   y <- H
