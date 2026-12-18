@@ -100,7 +100,7 @@ tex_back <- function(share, g, url, n, k, theme = "light") {
   where <- if (!is.null(url) && nzchar(url)) tex_escape(sub("^https?://", "", url)) else "[page address]"
   tx <- qx + s + 0.25; tw <- BLEED + g$W - MARGIN - tx
   body <- sprintf(paste0(
-    "{\\fontsize{13}{16}\\selectfont\\bfseries A piece of a holiday secret}\\\\[6pt]",
+    "{\\fontsize{13}{16}\\selectfont\\bfseries A piece of a secret}\\\\[6pt]",
     "You hold piece %d of %d. Any %d pieces together reveal it.\\\\[3pt]",
     "Scan the code, or visit\\\\ \\textbf{%s}\\\\ and type in your piece.\\\\[5pt]",
     "{\\color{dim}Set \\#%s}"), share$x, n, k, where, share$tag)

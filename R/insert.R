@@ -75,7 +75,7 @@ draw_insert <- function(share, banner_png, size, url = NULL, n = NULL, k = NULL,
                                                  share$x, n, k) else
         sprintf("You hold piece %d. Enough pieces together reveal it.", share$x)
   where <- if (!is.null(url) && nzchar(url)) sub("^https?://", "", url) else "[page address]"
-  lines <- list(list("A piece of a holiday secret", 1.05, 2, th$ink),
+  lines <- list(list("A piece of a secret", 1.05, 2, th$ink),
                 list(nk, 0.8, 1, th$ink),
                 list("Scan the code, or visit", 0.8, 1, th$ink),
                 list(where, 0.8, 2, th$ink),
