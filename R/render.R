@@ -63,7 +63,7 @@ group_width <- local({
   function(font = share_font(), cex = CEX_DIGITS) {
     key <- paste(font, cex)
     if (is.null(cache[[key]])) {
-      f <- tempfile(fileext = ".png"); png(f, width = 1800, height = 600, res = 150)
+      f <- tempfile(fileext = ".png"); png(f, width = 1800, height = 600, res = 150, type = "cairo")
       par(mar = c(0, 0, 0, 0)); plot.new()
       plot.window(c(0, 1800), c(0, 600), xaxs = "i", yaxs = "i")
       cache[[key]] <<- strwidth("000000 ", family = font, cex = cex)   # 5 data + 1 check

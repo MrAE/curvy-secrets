@@ -303,8 +303,8 @@ deleting the commit doesn't recall copies, so make a new split.
 
 **Inserts.** `--insert` writes a print-ready insert per share to `<out>/inserts/`, typeset with
 LaTeX: the front is the banner (vector curve, Fibonacci axis, digits in 10 pt monospace), the back a
-QR code to the recipient page with `?id=<split ID>` and three short lines ("You hold piece 6 of
-21…"). Each `insert_xNN.pdf` is two pages at the trimmed size plus 0.125 in bleed;
+QR code to the recipient page with `?id=<split ID>` and short lines ("There are 21 pieces in all. Any 3 of them together reveal it. Your piece is
+number 6: the bright mark on the front."). Each `insert_xNN.pdf` is two pages at the trimmed size plus 0.125 in bleed;
 `all_inserts.pdf` has the whole set. Default width 6 in (fits 5×7 cards in A7 envelopes and A6
 envelopes); change it with `--insert-width`. Without `--url` the back shows a dashed placeholder
 instead of a code, so a draft can't be printed with a wrong link.
@@ -368,8 +368,9 @@ policy blocks outside scripts and styles, so a template's analytics or theme fil
 would not load on it.
 
 **Hosting it next to your homepage (GitHub Pages).** No copy is needed:
-`.github/workflows/pages.yml` publishes only `web/` from this repository whenever it changes
-on `main`. Turn it on once under *Settings → Pages → Source: GitHub Actions*. If your homepage is
+`.github/workflows/pages.yml` publishes `web/` plus the write-up `doc/shamir-banners.pdf` (copied
+next to `index.html`, which links to it) whenever either changes on `main`. Nothing else in the
+repository is uploaded. Turn it on once under *Settings → Pages → Source: GitHub Actions*. If your homepage is
 a GitHub Pages user site (`<you>.github.io`, or your custom domain), this repository's page
 appears under it at `https://<your domain>/<this repo's name>/`, and that is the address for
 `--url`. A short repository name keeps the QR code small. On a free plan Pages needs the
@@ -400,7 +401,7 @@ ON-HOLD.md            checklist of paused work
 kids.R                kids' card generator (k = 2 lines on graph paper)
 R/insert_tex.R        print-ready envelope inserts typeset with pdflatex/xelatex (TikZ + qrcode)
 R/insert.R            the same inserts drawn in R graphics (--latex none)
-.github/workflows/pages.yml   publishes web/ (only) to GitHub Pages
+.github/workflows/pages.yml   publishes web/ + the PDF write-up to GitHub Pages
 githooks/             pre-commit hook + install.sh (keeps real splits out of git)
 .gitignore, .shamir-allow   ignored secrets; files the hook's content check skips
 examples/             48- and 141-char examples; holiday/ has a 21-card set with inserts and kids' drafts

@@ -71,12 +71,13 @@ draw_insert <- function(share, banner_png, size, url = NULL, n = NULL, k = NULL,
     text(qx + s / 2, qy + s / 2, "QR CODE\nadd --url", col = th$dim, cex = 0.7, family = "mono")
   }
   tx <- qx + s + 0.25; top <- BLEED + size[["h"]] - MARGIN - 0.12
-  nk <- if (!is.null(n) && !is.null(k)) sprintf("You hold piece %d of %d. Any %d pieces together reveal it.",
-                                                 share$x, n, k) else
-        sprintf("You hold piece %d. Enough pieces together reveal it.", share$x)
+  nk <- if (!is.null(n) && !is.null(k)) sprintf("There are %d pieces in all. Any %d of them together reveal it.", n, k) else
+        "Enough pieces together reveal it."
+  num <- sprintf("Your piece is number %d: the bright mark on the front.", share$x)
   where <- if (!is.null(url) && nzchar(url)) sub("^https?://", "", url) else "[page address]"
   lines <- list(list("A piece of a secret", 1.05, 2, th$ink),
                 list(nk, 0.8, 1, th$ink),
+                list(num, 0.8, 1, th$ink),
                 list("Scan the code, or visit", 0.8, 1, th$ink),
                 list(where, 0.8, 2, th$ink),
                 list(paste0("and type in your piece.     Set #", share$tag), 0.8, 1, th$dim))

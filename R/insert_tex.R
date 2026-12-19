@@ -95,15 +95,16 @@ tex_back <- function(share, g, url, n, k, theme = "light") {
       sprintf("\\node[anchor=south west, inner sep=0pt] at (%s,%s) {\\qrcode[height=%sin, level=M, nolink]{%s}};",
               num(qx + 0.08), num(qy + 0.08), num(s - 0.16), qr_escape(full)))
   } else c(sprintf("\\draw[dim, dashed, line width=0.6pt] (%s,%s) rectangle ++(%s,%s);", num(qx), num(qy), num(s), num(s)),
-           sprintf("\\node[dim, align=center, font=\\ttfamily\\fontsize{7}{9}\\selectfont] at (%s,%s) {QR CODE\\\\add --url};",
+           sprintf("\\node[dim, align=center, font=\\ttfamily\\fontsize{7}{9}\\selectfont] at (%s,%s) {QR CODE\\\\add -{}-url};",
                    num(qx + s / 2), num(qy + s / 2)))
   where <- if (!is.null(url) && nzchar(url)) tex_escape(sub("^https?://", "", url)) else "[page address]"
   tx <- qx + s + 0.25; tw <- BLEED + g$W - MARGIN - tx
   body <- sprintf(paste0(
     "{\\fontsize{13}{16}\\selectfont\\bfseries A piece of a secret}\\\\[6pt]",
-    "You hold piece %d of %d. Any %d pieces together reveal it.\\\\[3pt]",
+    "There are %d pieces in all. Any %d of them together reveal it.\\\\[3pt]",
+    "Your piece is \\textbf{number %d}: the bright mark on the front.\\\\[3pt]",
     "Scan the code, or visit\\\\ \\textbf{%s}\\\\ and type in your piece.\\\\[5pt]",
-    "{\\color{dim}Set \\#%s}"), share$x, n, k, where, share$tag)
+    "{\\color{dim}Set \\#%s}"), n, k, share$x, where, share$tag)
   c("\\begin{tikzpicture}[x=1in, y=1in]",
     sprintf("\\fill[paper] (0,0) rectangle (%s,%s);", num(g$PW), num(g$PH)),
     qr,
@@ -126,7 +127,7 @@ tex_preamble <- function(g, engine, mono_font, theme = "light") {
     sprintf("\\definecolor{ink}{HTML}{%s}", hexcol(th$ink)),
     sprintf("\\definecolor{dim}{HTML}{%s}", hexcol(th$dim)),
     sprintf("\\definecolor{frame}{HTML}{%s}", hexcol(th$frame)),
-    "\\pagestyle{empty}\\setlength{\\parindent}{0pt}",
+    "\\pagestyle{empty}\\setlength{\\parindent}{0pt}\\frenchspacing",
     "\\begin{document}")
 }
 
